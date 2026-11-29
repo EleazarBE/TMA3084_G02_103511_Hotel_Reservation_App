@@ -1,5 +1,7 @@
-﻿import 'package:flutter/material.dart';
+﻿
+import 'package:flutter/material.dart';
 
+import 'app_theme.dart';
 import 'booking_form_page.dart';
 
 void main() {
@@ -12,18 +14,9 @@ class HotelReservationApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Hotel Reservation App',
+      title: 'The Verdant Hotel',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.blue,
-        ),
-        useMaterial3: true,
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.blue,
-          foregroundColor: Colors.white,
-        ),
-      ),
+      theme: AppTheme.light,
       home: const BookingFormPage(),
     );
   }
