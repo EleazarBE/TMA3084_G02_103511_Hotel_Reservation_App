@@ -1,0 +1,62 @@
+﻿name: Flutter CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  flutter-ci:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze Flutter project
+        run: flutter analyze --fatal-infos
+
+      - name: Run tests with coverage
+        run: flutter test --coverage
+
+      - name: Enforce minimum 60% coverage
+        run: |
+          awk -F'[:,]' '
+            /^DA:/ {
+              total++
+              if ($3 > 0) covered++
+            }
+            END {
+              if (total == 0) {
+                print "ERROR: No coverage data found."
+                exit 1
+              }
+              percentage = covered * 100 / total
+              printf "Total Lines: %d\nCovered Lines: %d\nCoverage: %.2f%%\n", total, covered, percentage
+              if (percentage < 60) {
+                print "FAILED: Coverage is below 60%."
+                exit 1
+              }
+              print "PASSED: Coverage requirement met."
+            }
+          ' coverage/lcov.info
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage/lcov.info
+          if-no-files-found: error
