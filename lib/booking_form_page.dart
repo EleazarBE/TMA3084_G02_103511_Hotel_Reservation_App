@@ -1,12 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import 'app_theme.dart';
 import 'room_list_page.dart';
 import 'room_type.dart';
 import 'validators.dart';
+import 'nearby_hotels_page.dart';
+import 'ai_assistant_page.dart';
+
+typedef ReservationWriter = Future<void> Function(Map<String, dynamic> data);
 
 class BookingFormPage extends StatefulWidget {
-  const BookingFormPage({super.key});
+  const BookingFormPage({
+    super.key,
+    this.currentUserIdProvider,
+    this.reservationWriter,
+  });
+
+  final String? Function()? currentUserIdProvider;
+  final ReservationWriter? reservationWriter;
 
   @override
   State<BookingFormPage> createState() => _BookingFormPageState();
@@ -53,7 +66,7 @@ class _BookingFormPageState extends State<BookingFormPage> {
     }
   }
 
-  void _reserveRoom() {
+  Future<void> _reserveRoom() async {
     final formIsValid = _formKey.currentState!.validate();
 
     setState(() {
@@ -64,25 +77,68 @@ class _BookingFormPageState extends State<BookingFormPage> {
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Reservation details submitted successfully!'),
-      ),
-    );
+    final userId =
+        widget.currentUserIdProvider?.call() ??
+        FirebaseAuth.instance.currentUser?.uid;
 
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => RoomListPage(
-          guestName: _nameController.text.trim(),
-          phone: _phoneController.text.trim(),
-          checkInDate: _checkInDate!,
-          guestCount: _guestCount,
-          roomType: _selectedRoom,
-          breakfastIncluded: _breakfastIncluded,
+    if (userId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please log in before making a reservation.'),
         ),
-      ),
-    );
+      );
+      return;
+    }
+
+    try {
+      final reservationData = {
+        'userId': userId,
+        'guestName': _nameController.text.trim(),
+        'phoneNumber': _phoneController.text.trim(),
+        'checkInDate': Timestamp.fromDate(_checkInDate!),
+        'guestCount': _guestCount,
+        'roomType': _selectedRoom.displayName,
+        'breakfastIncluded': _breakfastIncluded,
+        'status': 'pending_room_selection',
+        'createdAt': FieldValue.serverTimestamp(),
+      };
+
+      if (widget.reservationWriter != null) {
+        await widget.reservationWriter!(reservationData);
+      } else {
+        await FirebaseFirestore.instance
+            .collection('reservations')
+            .add(reservationData);
+      }
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Reservation details submitted successfully!'),
+        ),
+      );
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => RoomListPage(
+            guestName: _nameController.text.trim(),
+            phone: _phoneController.text.trim(),
+            checkInDate: _checkInDate!,
+            guestCount: _guestCount,
+            roomType: _selectedRoom,
+            breakfastIncluded: _breakfastIncluded,
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Failed to save reservation: $e')));
+    }
   }
 
   Widget _sectionHeading(String title, String subtitle) {
@@ -457,7 +513,29 @@ class _BookingFormPageState extends State<BookingFormPage> {
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
         centerTitle: false,
+        actions: [
+          IconButton(
+            tooltip: 'AI Hotel Assistant',
+            icon: const Icon(Icons.auto_awesome),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const AiAssistantPage(),
+                ),
+              );
+            },
+          ),
+          IconButton(
+            tooltip: 'Logout',
+            icon: const Icon(Icons.logout_rounded),
+            onPressed: () async {
+              await FirebaseAuth.instance.signOut();
+            },
+          ),
+        ],
       ),
+
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(18, 8, 18, 30),
         child: Form(
@@ -467,6 +545,30 @@ class _BookingFormPageState extends State<BookingFormPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildHotelHeader(),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const NearbyHotelsPage(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.location_on_outlined),
+                  label: const Text('Explore Nearby Hotels'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.forest,
+                    side: const BorderSide(color: AppColors.forest),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+              ),
               const SizedBox(height: 22),
               _buildGuestInformationCard(),
               const SizedBox(height: 18),

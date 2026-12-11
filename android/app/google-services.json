@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "805122777846",
+    "project_id": "verdant-hotel-reservation",
+    "storage_bucket": "verdant-hotel-reservation.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:805122777846:android:a16b22a8a1807387e502d7",
+        "android_client_info": {
+          "package_name": "com.unimas.hotel_reservation_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCOwZlXkSS-MBMdhJmSLmu1TZ5_jDiztNA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
